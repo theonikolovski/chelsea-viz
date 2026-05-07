@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chelsea FC — Global Squad 2025/26</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,300&family=DM+Serif+Display&display=swap');
+:root {
+  --blue:#034694; --navy:#021f4a; --blue-mid:#3B6FB6; --blue-pale:#CFE0F2;
+  --red:#C8102E; --bg:#f7f5f0; --white:#ffffff; --ink:#1a1a1a;
+  --gray:#888888; --border:#e8e4dc;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--ink);min-height:100vh;}
+.app{display:grid;grid-template-rows:auto auto 1fr;min-height:100vh;max-width:1400px;margin:0 auto;padding:24px;gap:16px;}
+.header{display:flex;justify-content:space-between;align-items:flex-end;}
+.header-left h1{font-family:'DM Serif Display',serif;font-size:26px;color:var(--blue);letter-spacing:-0.3px;}
+.header-left p{font-size:12px;color:var(--gray);margin-top:2px;}
+.view-toggle{display:flex;gap:6px;}
+.view-btn{padding:6px 14px;border:1.5px solid var(--blue);background:var(--white);color:var(--blue);border-radius:6px;font-size:11px;font-family:'DM Sans',sans-serif;cursor:pointer;font-weight:500;transition:all 0.15s;}
+.view-btn.active{background:var(--blue);color:white;}
+.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;}
+.filter-group{display:flex;gap:6px;}
+.filter-btn{padding:5px 12px;border:1.5px solid var(--border);background:var(--white);color:var(--gray);border-radius:20px;font-size:11px;font-family:'DM Sans',sans-serif;cursor:pointer;font-weight:500;transition:all 0.15s;}
+.filter-btn.active{border-color:var(--blue);background:var(--blue);color:white;}
+.toolbar-divider{width:1px;height:24px;background:var(--border);}
+.history-btns{display:flex;gap:4px;}
+.hist-btn{padding:5px 10px;border:1.5px solid var(--border);background:var(--white);color:var(--gray);border-radius:6px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all 0.15s;}
+.hist-btn:disabled{opacity:0.35;cursor:not-allowed;}
+.hist-btn:not(:disabled):hover{border-color:var(--blue);color:var(--blue);}
+.extract-btn{margin-left:auto;padding:5px 14px;border:1.5px solid var(--blue);background:var(--white);color:var(--blue);border-radius:6px;font-size:11px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:500;transition:all 0.15s;}
+.extract-btn:hover{background:var(--blue);color:white;}
+.main{display:grid;grid-template-columns:1fr 300px;gap:16px;min-height:0;}
+.map-panel{background:var(--white);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.06);position:relative;overflow:hidden;}
+#chart-view{display:none;}
+.map-tooltip{position:absolute;background:var(--navy);color:white;padding:7px 11px;border-radius:7px;font-size:12px;pointer-events:none;opacity:0;transition:opacity 0.12s;white-space:nowrap;z-index:10;box-shadow:0 4px 12px rgba(0,0,0,0.2);}
+.map-legend{position:absolute;bottom:20px;left:24px;display:flex;align-items:center;gap:14px;}
+.legend-title{font-size:10px;color:var(--gray);text-transform:uppercase;letter-spacing:0.8px;}
+.legend-bubbles{display:flex;align-items:center;gap:12px;}
+.legend-item{display:flex;flex-direction:column;align-items:center;gap:3px;}
+.legend-circle{background:var(--blue);border-radius:50%;opacity:0.65;}
+.legend-lbl{font-size:9px;color:var(--gray);}
+.sidebar{display:flex;flex-direction:column;gap:12px;overflow-y:auto;}
+.sidebar-card{background:var(--white);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,0.06);}
+.card-label{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--gray);margin-bottom:10px;font-weight:500;}
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.stat-box{background:var(--bg);border-radius:8px;padding:10px 8px;text-align:center;}
+.stat-val{font-size:22px;font-weight:600;color:var(--blue);font-family:'DM Serif Display',serif;}
+.stat-lbl{font-size:10px;color:var(--gray);margin-top:2px;}
+.detail-header{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.detail-flag{font-size:28px;}
+.detail-name{font-family:'DM Serif Display',serif;font-size:18px;color:var(--blue);}
+.detail-sub{font-size:11px;color:var(--gray);}
+.player-list{list-style:none;}
+.player-item{display:flex;align-items:center;gap:8px;padding:7px 6px;border-radius:6px;cursor:pointer;transition:background 0.12s;font-size:12px;}
+.player-item:hover{background:var(--bg);}
+.player-item.highlighted{background:var(--blue-pale);}
+.pos-badge{font-size:9px;padding:2px 5px;border-radius:4px;font-weight:600;min-width:26px;text-align:center;}
+.pos-GK{background:#fef3c7;color:#92400e;}
+.pos-DEF{background:#dbeafe;color:#1e40af;}
+.pos-MID{background:#dcfce7;color:#166534;}
+.pos-FWD{background:#fee2e2;color:#991b1b;}
+.goals-chip{margin-left:auto;font-size:10px;color:var(--gray);}
+.goals-chip span{color:var(--blue);font-weight:600;}
+.placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px 16px;color:var(--gray);text-align:center;gap:8px;}
+.placeholder-icon{font-size:32px;opacity:0.4;}
+.placeholder-text{font-size:12px;font-style:italic;}
+.notif{position:fixed;bottom:24px;right:24px;background:var(--navy);color:white;padding:10px 16px;border-radius:8px;font-size:12px;opacity:0;transition:opacity 0.3s;z-index:1000;}
+.notif.show{opacity:1;}
+.source-line{font-size:10px;color:#bbb;padding-top:4px;}
+.chart-title{font-size:12px;color:var(--gray);margin-bottom:12px;font-style:italic;}
+.bar-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;cursor:pointer;padding:4px;border-radius:4px;transition:background 0.12s;}
+.bar-row:hover{background:var(--bg);}
+.bar-row.highlighted{background:var(--blue-pale);}
+.bar-country{width:100px;font-size:12px;text-align:right;flex-shrink:0;}
+.bar-track{flex:1;height:22px;background:#f0ede8;border-radius:4px;overflow:hidden;}
+.bar-fill{height:100%;background:var(--blue);border-radius:4px;transition:width 0.6s cubic-bezier(0.4,0,0.2,1);display:flex;align-items:center;justify-content:flex-end;padding-right:6px;}
+.bar-fill span{font-size:11px;font-weight:600;color:white;}
+.bar-flag{font-size:14px;flex-shrink:0;}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <h1>Chelsea FC — A Global Squad</h1>
+      <p>2025/26 Premier League season · Real stats from FBref · Click a country to explore</p>
+    </div>
+    <div class="view-toggle">
+      <button class="view-btn active" onclick="setView('map',this)">🗺 Map</button>
+      <button class="view-btn" onclick="setView('chart',this)">📊 Chart</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="filter-group">
+      <button class="filter-btn active" onclick="setFilter('All',this)">All</button>
+      <button class="filter-btn" onclick="setFilter('GK',this)">GK</button>
+      <button class="filter-btn" onclick="setFilter('DEF',this)">DEF</button>
+      <button class="filter-btn" onclick="setFilter('MID',this)">MID</button>
+      <button class="filter-btn" onclick="setFilter('FWD',this)">FWD</button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="history-btns">
+      <button class="hist-btn" id="btn-back" onclick="histBack()" disabled>← Back</button>
+      <button class="hist-btn" id="btn-fwd"  onclick="histFwd()"  disabled>Fwd →</button>
+    </div>
+    <div class="toolbar-divider"></div>
+    <div class="filter-group">
+      <button class="filter-btn active" id="stat-btn-goals" onclick="setStat('goals',this)">⚽ Goals</button>
+      <button class="filter-btn" id="stat-btn-apps" onclick="setStat('apps',this)">📅 Appearances</button>
+    </div>
+    <button class="extract-btn" onclick="extractCSV()">⬇ Export filtered</button>
+  </div>
+
+  <div class="main">
+    <div class="map-panel">
+      <div class="map-tooltip" id="tooltip"></div>
+      <div id="map-view">
+        <svg id="map" viewBox="0 0 860 460" style="width:100%;height:auto;"></svg>
+        <div class="map-legend">
+          <span class="legend-title">Players</span>
+          <div class="legend-bubbles">
+            <div class="legend-item"><div class="legend-circle" style="width:12px;height:12px;"></div><span class="legend-lbl">1</span></div>
+            <div class="legend-item"><div class="legend-circle" style="width:20px;height:20px;"></div><span class="legend-lbl">3</span></div>
+            <div class="legend-item"><div class="legend-circle" style="width:36px;height:36px;"></div><span class="legend-lbl">10</span></div>
+          </div>
+        </div>
+      </div>
+      <div id="chart-view">
+        <p class="chart-title">Players per nationality — sorted by goals scored · click a bar to see squad details</p>
+        <div id="bar-chart"></div>
+      </div>
+    </div>
+
+    <div class="sidebar">
+      <div class="sidebar-card">
+        <div class="card-label">Squad overview</div>
+        <div class="stats-grid">
+          <div class="stat-box"><div class="stat-val" id="stat-nations">12</div><div class="stat-lbl">Nationalities</div></div>
+          <div class="stat-box"><div class="stat-val" id="stat-players">30</div><div class="stat-lbl">Players shown</div></div>
+          <div class="stat-box"><div class="stat-val" id="stat-goals">66</div><div class="stat-lbl">Goals 2025/26</div></div>
+          <div class="stat-box"><div class="stat-val" id="stat-eng">33%</div><div class="stat-lbl">English players</div></div>
+        </div>
+      </div>
+      <div class="sidebar-card" style="flex:1;">
+        <div class="card-label">Details on demand</div>
+        <div class="placeholder" id="placeholder">
+          <div class="placeholder-icon">🌍</div>
+          <div class="placeholder-text">Click a country on the map<br>or a bar in the chart</div>
+        </div>
+        <div id="detail-panel" style="display:none;">
+          <div class="detail-header">
+            <div class="detail-flag" id="d-flag"></div>
+            <div><div class="detail-name" id="d-name"></div><div class="detail-sub" id="d-sub"></div></div>
+          </div>
+          <ul class="player-list" id="d-list"></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="source-line">Source: FBref. Chelsea FC squad statistics, Premier League 2025/26. Tasks 11 & 12 — proportional symbol map with filter, details on demand, history navigation, and data export.</p>
+</div>
+<div class="notif" id="notif"></div>
+
+<script>
+const squad = [
+  {country:"England",     players:10, lat:52.36,  lon:-1.17,  flag:"🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+   roster:[
+    {name:"Cole Palmer",       pos:"MID", goals:9,  apps:23},
+    {name:"Reece James",       pos:"DEF", goals:4,  apps:27},
+    {name:"Trevoh Chalobah",   pos:"DEF", goals:3,  apps:32},
+    {name:"Liam Delap",        pos:"FWD", goals:1,  apps:26},
+    {name:"Josh Acheampong",   pos:"DEF", goals:1,  apps:15},
+    {name:"Tosin Adarabioyo",  pos:"DEF", goals:0,  apps:16},
+    {name:"Jamie Gittens",     pos:"MID", goals:0,  apps:16},
+    {name:"Levi Colwill",      pos:"DEF", goals:0,  apps:1},
+    {name:"Tyrique George",    pos:"FWD", goals:0,  apps:4},
+    {name:"Jesse Derry",       pos:"MID", goals:0,  apps:1}
+  ]},
+  {country:"Brazil",      players:3,  lat:-14.24, lon:-51.93, flag:"🇧🇷",
+   roster:[
+    {name:"João Pedro",        pos:"FWD", goals:15, apps:33},
+    {name:"Estêvão Willian",   pos:"MID", goals:2,  apps:22},
+    {name:"Andrey Santos",     pos:"MID", goals:0,  apps:25}
+  ]},
+  {country:"Argentina",   players:3,  lat:-38.42, lon:-63.62, flag:"🇦🇷",
+   roster:[
+    {name:"Enzo Fernández",    pos:"MID", goals:8,  apps:33},
+    {name:"Alejandro Garnacho",pos:"MID", goals:4,  apps:23},
+    {name:"Facundo Buonanotte",pos:"MID", goals:0,  apps:5}
+  ]},
+  {country:"Spain",       players:3,  lat:40.46,  lon:-3.75,  flag:"🇪🇸",
+   roster:[
+    {name:"Marc Cucurella",    pos:"DEF", goals:4,  apps:31},
+    {name:"Marc Guiu",         pos:"FWD", goals:1,  apps:8},
+    {name:"Robert Sánchez",    pos:"GK",  goals:0,  apps:33}
+  ]},
+  {country:"France",      players:3,  lat:46.23,  lon:2.21,   flag:"🇫🇷",
+   roster:[
+    {name:"Malo Gusto",        pos:"DEF", goals:3,  apps:32},
+    {name:"Wesley Fofana",     pos:"DEF", goals:1,  apps:22},
+    {name:"Benoît Badiashile", pos:"DEF", goals:0,  apps:8}
+  ]},
+  {country:"Portugal",    players:2,  lat:39.40,  lon:-8.22,  flag:"🇵🇹",
+   roster:[
+    {name:"Pedro Neto",        pos:"MID", goals:9,  apps:32},
+    {name:"Dario Essugo",      pos:"MID", goals:0,  apps:4}
+  ]},
+  {country:"Ecuador",     players:1,  lat:-1.83,  lon:-78.18, flag:"🇪🇨",
+   roster:[{name:"Moisés Caicedo",   pos:"MID", goals:1, apps:30}]},
+  {country:"Netherlands", players:1,  lat:52.13,  lon:5.29,   flag:"🇳🇱",
+   roster:[{name:"Jorrel Hato",      pos:"DEF", goals:0, apps:19}]},
+  {country:"Belgium",     players:1,  lat:50.50,  lon:4.47,   flag:"🇧🇪",
+   roster:[{name:"Roméo Lavia",      pos:"MID", goals:0, apps:12}]},
+  {country:"Denmark",     players:1,  lat:56.26,  lon:9.50,   flag:"🇩🇰",
+   roster:[{name:"Filip Jörgensen",  pos:"GK",  goals:0, apps:14}]},
+  {country:"Senegal",     players:1,  lat:14.50,  lon:-14.45, flag:"🇸🇳",
+   roster:[{name:"Mamadou Sarr",     pos:"DEF", goals:0, apps:2}]},
+  {country:"United States",players:1, lat:37.09,  lon:-95.71, flag:"🇺🇸",
+   roster:[{name:"Gaga Slonina",     pos:"GK",  goals:0, apps:0}]}
+];
+
+let currentFilter='All', selectedCountry=null, history=[], historyIndex=-1, currentView='map', currentStat='goals';
+
+function setStat(stat, btn) {
+  currentStat = stat;
+  document.querySelectorAll('#stat-btn-goals, #stat-btn-apps').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (selectedCountry) renderDetail(selectedCountry);
+  if (currentView === 'chart') renderBarChart();
+}
+const radiusScale = d3.scaleSqrt().domain([0,10]).range([0,32]);
+
+function filteredCount(d){
+  return currentFilter==='All' ? d.players : d.roster.filter(p=>p.pos===currentFilter).length;
+}
+function notify(msg){
+  const n=document.getElementById('notif');
+  n.textContent=msg; n.classList.add('show');
+  setTimeout(()=>n.classList.remove('show'),2500);
+}
+function setView(v,btn){
+  currentView=v;
+  document.getElementById('map-view').style.display  =v==='map'  ?'block':'none';
+  document.getElementById('chart-view').style.display=v==='chart'?'block':'none';
+  document.querySelectorAll('.view-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  if(v==='chart') renderBarChart();
+}
+function setFilter(pos,btn){
+  currentFilter=pos;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  updateBubbles(); updateStats();
+  if(selectedCountry) renderDetail(selectedCountry);
+  if(currentView==='chart') renderBarChart();
+}
+function updateStats(){
+  const visible=squad.map(d=>filteredCount(d));
+  const total=visible.reduce((a,b)=>a+b,0);
+  const nations=visible.filter(x=>x>0).length;
+  const goals=squad.flatMap(d=>currentFilter==='All'?d.roster:d.roster.filter(p=>p.pos===currentFilter))
+    .reduce((a,p)=>a+p.goals,0);
+  const engCount=filteredCount(squad.find(d=>d.country==='England'));
+  const pct=total>0?Math.round(engCount/total*100):0;
+  document.getElementById('stat-nations').textContent=nations;
+  document.getElementById('stat-players').textContent=total;
+  document.getElementById('stat-goals').textContent=goals;
+  document.getElementById('stat-eng').textContent=pct+'%';
+}
+function pushHistory(c){
+  history=history.slice(0,historyIndex+1);
+  history.push(c); historyIndex=history.length-1; updateHistBtns();
+}
+function histBack(){
+  if(historyIndex>0){historyIndex--; selectCountry(history[historyIndex],false); updateHistBtns();}
+}
+function histFwd(){
+  if(historyIndex<history.length-1){historyIndex++; selectCountry(history[historyIndex],false); updateHistBtns();}
+}
+function updateHistBtns(){
+  document.getElementById('btn-back').disabled=historyIndex<=0;
+  document.getElementById('btn-fwd').disabled=historyIndex>=history.length-1;
+}
+function extractCSV(){
+  const rows=[['Player','Country','Position','Goals 2025/26','Appearances 2025/26']];
+  squad.forEach(d=>{
+    const ps=currentFilter==='All'?d.roster:d.roster.filter(p=>p.pos===currentFilter);
+    ps.forEach(p=>rows.push([p.name,d.country,p.pos,p.goals,p.apps]));
+  });
+  const csv=rows.map(r=>r.join(',')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url; a.download='chelsea_squad_'+(currentFilter==='All'?'all':currentFilter)+'.csv';
+  a.click(); notify('Exported '+(rows.length-1)+' players as CSV');
+}
+function renderDetail(country){
+  const d=squad.find(x=>x.country===country);
+  if(!d) return;
+  document.getElementById('placeholder').style.display='none';
+  document.getElementById('detail-panel').style.display='block';
+  document.getElementById('d-flag').textContent=d.flag||'🌍';
+  document.getElementById('d-name').textContent=d.country;
+  const filtered=currentFilter==='All'?d.roster:d.roster.filter(p=>p.pos===currentFilter);
+  const totalGoals=filtered.reduce((a,p)=>a+p.goals,0);
+  document.getElementById('d-sub').textContent=
+    filtered.length+(filtered.length===1?' player':' players')+
+    (currentFilter!=='All'?' · '+currentFilter:'')+
+    (totalGoals>0?' · '+totalGoals+' goals':'');
+  const list=document.getElementById('d-list');
+  list.innerHTML='';
+  if(filtered.length===0){
+    list.innerHTML='<li style="font-size:12px;color:#bbb;padding:12px 0;text-align:center;">No players in this position</li>';
+    return;
+  }
+  [...filtered].sort((a,b)=>b.goals-a.goals).forEach(p=>{
+    const li=document.createElement('li');
+    li.className='player-item'; li.dataset.pos=p.pos;
+    li.innerHTML=`<span class="pos-badge pos-${p.pos}">${p.pos}</span><span>${p.name}</span>
+      <span class="goals-chip">${currentStat==='goals' ? (p.goals>0?'<span>'+p.goals+'</span> goals':'0 goals') : '<span>'+p.apps+'</span> apps'}</span>`;
+    li.addEventListener('click',()=>{
+      document.querySelectorAll('.player-item').forEach(x=>x.classList.remove('highlighted'));
+      li.classList.add('highlighted');
+      highlightPosition(p.pos);
+    });
+    list.appendChild(li);
+  });
+}
+function highlightPosition(pos){
+  d3.selectAll('.country-bubble circle')
+    .attr('fill-opacity',d=>d.roster.some(p=>p.pos===pos)?0.9:0.12);
+  notify('Highlighting countries with '+pos+' players');
+}
+function selectCountry(country,addToHistory=true){
+  selectedCountry=country;
+  if(addToHistory) pushHistory(country);
+  d3.selectAll('.country-bubble circle')
+    .attr('stroke',d=>d.country===country?'#021f4a':'white')
+    .attr('stroke-width',d=>d.country===country?2.5:1.2);
+  document.querySelectorAll('.bar-row').forEach(r=>{
+    r.classList.toggle('highlighted',r.dataset.country===country);
+  });
+  renderDetail(country);
+}
+function updateBubbles(){
+  d3.selectAll('.country-bubble').each(function(d){
+    const count=filteredCount(d);
+    d3.select(this).select('circle').transition().duration(400)
+      .attr('r',count===0?0:radiusScale(count))
+      .attr('fill-opacity',count===0?0:0.72);
+    d3.select(this).select('text').attr('opacity',count>=3?1:0).text(count);
+  });
+}
+function renderBarChart(){
+  const container=document.getElementById('bar-chart');
+  const sorted=[...squad]
+    .map(d=>({...d,count:filteredCount(d),
+      statVal:d.roster.filter(p=>currentFilter==='All'||p.pos===currentFilter)
+        .reduce((a,p)=>a+(currentStat==='goals'?p.goals:p.apps),0)}))
+    .filter(d=>d.count>0)
+    .sort((a,b)=>b.statVal-a.statVal);
+  const max=Math.max(...sorted.map(d=>d.count),1);
+  container.innerHTML='';
+  sorted.forEach(d=>{
+    const row=document.createElement('div');
+    row.className='bar-row'+(d.country===selectedCountry?' highlighted':'');
+    row.dataset.country=d.country;
+    const statLabel = currentStat==='goals' ? (d.statVal>0?d.statVal+' ⚽':'') : d.statVal+' apps';
+    row.innerHTML=`<span class="bar-flag">${d.flag||'🌍'}</span>
+      <span class="bar-country">${d.country}</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${(d.count/max*100)}%"><span>${d.count}</span></div></div>
+      <span style="font-size:10px;color:var(--gray);min-width:50px;text-align:right;">${statLabel}</span>`;
+    row.addEventListener('click',()=>selectCountry(d.country));
+    container.appendChild(row);
+  });
+}
+
+// MAP
+const width=860,height=460;
+const svg=d3.select('#map');
+const projection=d3.geoNaturalEarth1().scale(148).translate([width/2,height/2+10]);
+const path=d3.geoPath().projection(projection);
+const zoom=d3.zoom().scaleExtent([1,6]).on('zoom',e=>mapG.attr('transform',e.transform));
+svg.call(zoom);
+const mapG=svg.append('g');
+const tt=document.getElementById('tooltip');
+
+d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(world=>{
+  const countries=topojson.feature(world,world.objects.countries);
+  mapG.append('g').selectAll('path').data(countries.features).join('path')
+    .attr('d',path).attr('fill','#e8e4d8').attr('stroke','white').attr('stroke-width',0.4);
+
+  const bubbles=mapG.selectAll('.country-bubble').data(squad,d=>d.country).join('g')
+    .attr('class','country-bubble')
+    .attr('transform',d=>{const[x,y]=projection([d.lon,d.lat]);return`translate(${x},${y})`;})
+    .style('cursor','pointer');
+
+  bubbles.append('circle').attr('r',0).attr('fill','#034694').attr('fill-opacity',0.72)
+    .attr('stroke','white').attr('stroke-width',1.2)
+    .transition().duration(800).delay((_,i)=>i*60).attr('r',d=>radiusScale(d.players));
+
+  bubbles.append('text').attr('text-anchor','middle').attr('dy','0.35em')
+    .attr('fill','white').attr('font-size','11px').attr('font-weight','600')
+    .attr('font-family','DM Sans,sans-serif').attr('pointer-events','none').attr('opacity',0)
+    .text(d=>d.players)
+    .transition().delay((_,i)=>i*60+800).duration(400).attr('opacity',d=>d.players>=3?1:0);
+
+  bubbles
+    .on('mouseenter',(e,d)=>{
+      const count=filteredCount(d);
+      const goals=d.roster.filter(p=>currentFilter==='All'||p.pos===currentFilter).reduce((a,p)=>a+p.goals,0);
+      tt.textContent=d.flag+' '+d.country+' — '+count+(count===1?' player':' players')+(goals>0?' · '+goals+' goals':'');
+      tt.style.opacity=1;
+    })
+    .on('mousemove',e=>{
+      const rect=document.querySelector('.map-panel').getBoundingClientRect();
+      tt.style.left=(e.clientX-rect.left+14)+'px';
+      tt.style.top=(e.clientY-rect.top-10)+'px';
+    })
+    .on('mouseleave',()=>{tt.style.opacity=0;})
+    .on('click',(_,d)=>selectCountry(d.country));
+});
+
+updateStats();
+</script>
+</body>
+</html>
